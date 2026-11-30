@@ -35,6 +35,7 @@ const frMenuData: MenuData = {
   produkte: [
     { label: 'Maillots personnalisés', href: '/collections/equipements-personnalises/', icon_url: iconBaseUrl + 'teamwear-1.svg' },
     { label: 'Écharpes', href: '/collections/echarpes-personnalisees/', icon_url: iconBaseUrl + 'scarves-1.svg' },
+    { label: 'Écharpes de football', href: '/collections/echarpes-de-football/', icon_url: iconBaseUrl + 'scarves-1.svg' },
     { label: 'Bonnets', href: '/collections/bonnets-personnalises-football/', icon_url: iconBaseUrl + 'beanies-3.svg' },
     { label: 'Couvre-chefs', href: '/collections/couvre-chefs/', icon_url: iconBaseUrl + 'cap-1.svg' },
     { label: 'Fanions', href: '/collections/fanions-personnalises-football/', icon_url: iconBaseUrl + 'pennants-3.svg' },
