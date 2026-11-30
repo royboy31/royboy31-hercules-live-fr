@@ -162,7 +162,7 @@ const categorySeoTitle = fanionCollectionSeoOverride?.title
 // Generate SEO meta description
 const categoryDescription = fanionCollectionSeoOverride?.metaDescription
   ?? (category?.description
-    ? truncateDescription(stripHtml(category.description))
+    ? truncateDescription(stripHtml(category.description.replace(/&(?:nbsp|#160|#xa0);/gi, ' ')))
     : `Découvrez notre collection ${categoryName || 'Produits'} chez Hercules Merchandise. Articles sportifs et merchandising personnalisés fabriqués en Europe.`);
 
 // Generate canonical URL
