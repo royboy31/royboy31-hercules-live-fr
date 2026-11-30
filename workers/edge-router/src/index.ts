@@ -93,6 +93,67 @@ const STRIP_PARAMS = new Set([
   'pr_seq',
 ]);
 
+// Shopify-era URLs that 404 since the WooCommerce migration, with their new home.
+// Source: Traffic Today redirect list (Gilles, 2026-11-30), only the rows marked "Zeker" (sure).
+// Keys are written without the trailing slash; both forms are matched.
+const LEGACY_SHOPIFY_REDIRECTS: Record<string, string> = {
+  '/products/echarpe-hd-deluxe-personnalisee': '/products/echarpe-de-foot-personnalisee/',
+  '/collections/all': '/boutique/',
+  '/products/fanion-imprime': '/products/fanion-personnalise-imprime/',
+  '/products/echarpe-sublimee': '/products/echarpe-personnalisee-sublimee/',
+  '/pages/a-propos': '/a-propos/',
+  '/products/bonnet-hiver': '/products/bonnet-personnalise-broderie-hiver/',
+  '/privacy-and-cookie-policy': '/politique-de-confidentialite-et-de-cookies/',
+  '/products/echarpes-a-blocs-avec-broderie': '/products/echarpes-personnalisees-a-blocs-avec-broderie/',
+  '/products/bonnet-reversible': '/products/bonnet-personnalise-broderie-reversible/',
+  '/products/bonnet-vintage': '/products/bonnet-personnalise-broderie-vintage/',
+  '/our-team': '/notre-equipe/',
+  '/blogs/news/dorothy-echarpes-half-and-half-jacquard-personnalisees': '/blogs/news/dorothy-echarpes-moitie-moitie-jacquard-personnalisees/',
+  '/products/bonnet-business': '/products/bonnet-personnalise-broderie-business/',
+  '/products/bonnet-torsade': '/products/bonnet-personnalise-broderie-torsade/',
+  '/products/custom-training-bibs': '/products/chasuble-dentrainement-personnalisee/',
+  '/products/custom-sublimated-polo-shirt': '/products/polo-sublime-personnalise/',
+  '/products/echarpes-tissees-une-face': '/products/echarpe-personnalisee-tissee/',
+  '/products/echarpe-voiture': '/products/echarpes-personnalisee-voiture/',
+  '/products/echarpe-retro': '/products/echarpe-personnalisee-retro/',
+  '/products/echarpe-business': '/products/echarpe-personnalisee-business/',
+  '/products': '/boutique/',
+  '/collections/fanions': '/collections/fanions-personnalises-football/',
+  '/maillot-foot-personnalise': '/products/maillot-de-football-personnalise/',
+  '/policies/terms-of-service': '/conditions-generales-de-vente/',
+  '/policies/legal-notice': '/mentions-legales/',
+};
+
+// Shopify-era files with no live equivalent: answer 410 Gone so crawlers drop them
+// instead of retrying a 404. Everything under /cdn/shop/ plus stray video URLs
+// (Traffic Today 410 list, 2026-11-30).
+const GONE_PREFIXES = ['/cdn/shop/'];
+const GONE_PATHS = new Set([
+  '/asset/upload/2782c70740166496f593b36b89a7e85a.mp4',
+  '/asset/upload/fb0301a172981ba291f86a081360aba5.mp4',
+  '/assets/content/v/adccf864d1b24e4d.mp4',
+  '/assets/content/v/eb80e076288d561e.mp4',
+  '/assets/mp4/v/38f01fcf1921bc6b.mp4',
+  '/assets/mp4/v/73777464c3b75c8c.mp4',
+  '/assets/mp4/v/7954569640a83939.mp4',
+  '/assets/mp4/v/933277c13fd2bf48.mp4',
+  '/assets/video/1a4cc09d90771461.mp4',
+  '/assets/video/28e13a545139339d.mp4',
+  '/assets/video/9c2430debd051c4a.mp4',
+  '/content/stream/289f039644c92e7e.mp4',
+  '/content/stream/7fecae9c5b129dda.mp4',
+  '/media/mp4/277ff206ebf0e32d.mp4',
+  '/media/mp4/b948d42d0e5dbc0d.mp4',
+  '/public/video/48387e6ebd7f3aba.mp4',
+  '/public/video/764252e5b546a6e5.mp4',
+  '/public/video/bfcbb94d56f7d752.mp4',
+  '/resource/video_files/8d0dda2991bd5145.mp4',
+  '/static/uploads/v/671230eef7db268c.mp4',
+  '/v/media/storage/5b2316389549077f.mp4',
+  '/v/media/storage/ab52446123ad4ee9.mp4',
+  '/v/media/storage/e84b38e90b29b695.mp4',
+]);
+
 function shouldStripParam(key: string): boolean {
   return STRIP_PARAMS.has(key) || key.startsWith('attribute_pa_');
 }
@@ -413,6 +474,32 @@ export default {
     }
     if (pathname === '/blogs/news/category/blogs' || pathname === '/blogs/news/category/blogs/') {
       return Response.redirect(new URL('/blogs/news/', url.origin).toString(), 301);
+    }
+
+    // Shopify-era URLs (Traffic Today list). The query is kept, minus the obsolete params
+    // stripped below, so utm_* attribution survives in the same single hop.
+    const legacyKey = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+    const legacyTarget = LEGACY_SHOPIFY_REDIRECTS[legacyKey];
+    if (legacyTarget) {
+      const target = new URL(legacyTarget, url.origin);
+      const params = new URLSearchParams(url.search);
+      for (const key of [...params.keys()]) {
+        if (shouldStripParam(key)) params.delete(key);
+      }
+      target.search = params.toString();
+      return Response.redirect(target.toString(), 301);
+    }
+
+    if (GONE_PATHS.has(pathname) || GONE_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+      return new Response('Gone', {
+        status: 410,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'public, max-age=86400',
+          'X-Robots-Tag': 'noindex',
+          'X-Edge-Router': 'hercules',
+        },
+      });
     }
 
     // Handle CORS preflight for API requests
@@ -762,6 +849,13 @@ export default {
       newHeaders.set('X-Content-Type-Options', 'nosniff');
       newHeaders.set('Referrer-Policy', 'strict-origin-when-cross-origin');
       newHeaders.set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+
+      // PDFs (quote templates, product sheets in /wp-content/uploads/) are not landing
+      // pages: keep them out of the index but still crawlable, as Traffic Today advised.
+      // Not blocked in robots.txt, or Google could never see the noindex.
+      if (pathname.toLowerCase().endsWith('.pdf')) {
+        newHeaders.set('X-Robots-Tag', 'noindex');
+      }
 
       // Staging: block search engine indexing via HTTP header
       if (url.hostname.startsWith('staging.')) {
