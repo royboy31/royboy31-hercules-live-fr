@@ -69,7 +69,7 @@ jobs:
           WC_CONSUMER_KEY: ${{ secrets.WC_CONSUMER_KEY }}
           WC_CONSUMER_SECRET: ${{ secrets.WC_CONSUMER_SECRET }}
           WORKER_URL: https://hercules-product-sync-fr.gilles-86d.workers.dev
-          IS_STAGING: 'true'
+          PUBLIC_IS_STAGING: 'true'
 
       - name: Build Astro site (production)
         if: steps.target.outputs.env == 'production'
@@ -78,7 +78,21 @@ jobs:
           WC_CONSUMER_KEY: ${{ secrets.WC_CONSUMER_KEY_PROD }}
           WC_CONSUMER_SECRET: ${{ secrets.WC_CONSUMER_SECRET_PROD }}
           WORKER_URL: https://hercules-product-sync-fr-prod.gilles-86d.workers.dev
-          IS_STAGING: 'false'
+          PUBLIC_IS_STAGING: 'false'
+
+      - name: Verify staging artifact indexability
+        if: steps.target.outputs.env == 'staging'
+        run: |
+          set -eu
+          total=$(find dist -name '*.html' | wc -l | tr -d ' ')
+          test "$total" -gt 0
+          missing=$(grep -rLF '<meta name="robots" content="noindex' --include='*.html' dist || true)
+          if [ -n "$missing" ]; then
+            echo '::error::Staging artifact contains indexable HTML'
+            echo "$missing" | head -20
+            exit 1
+          fi
+          echo "OK: all $total staging pages are noindex"
 
       - name: Deploy Product Sync Worker (staging)
         if: steps.target.outputs.env == 'staging'
