@@ -78,8 +78,8 @@ if (shouldNoindex && nofollow) {
 } else if (nofollow) {
   robotsMeta = robotsConfig.nofollow;
 }
-// Staging: always noindex, nofollow (IS_STAGING=true in .env, not set in production GitHub Actions)
-if (import.meta.env.IS_STAGING === 'true') robotsMeta = robotsConfig.none;
+// Staging must remain unindexable on its raw Pages URL too.
+if (import.meta.env.PUBLIC_IS_STAGING === 'true') robotsMeta = robotsConfig.none;
 
 // Only explicit verified equivalents may produce alternate links.
 const hreflangs = getHreflangUrls(currentPath, 'fr');
