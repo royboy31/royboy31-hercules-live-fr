@@ -6,7 +6,7 @@ import Header from '../components/Header.astro';
 import StickyHeader from '../components/StickyHeader.astro';
 import Footer from '../components/Footer.astro';
 import CookieConsent from '../components/CookieConsent.tsx';
-import { DOMAINS, getHreflangUrls, type Locale } from '../data/hreflang-mappings';
+import { DOMAINS, getHreflangUrls } from '../data/hreflang-mappings';
 import {
   siteConfig,
   robotsConfig,
@@ -19,11 +19,6 @@ interface Props {
   title: string;
   description?: string;
   pageType?: 'page' | 'collection' | 'product' | 'blog';
-  hreflangUrls?: {
-    de?: string;
-    en?: string;
-    fr?: string;
-  };
   // SEO props
   ogImage?: string;
   ogType?: 'website' | 'article' | 'product';
@@ -53,7 +48,6 @@ const {
   title,
   description = siteConfig.defaultDescription,
   pageType = 'page',
-  hreflangUrls: customHreflangUrls,
   ogImage,
   ogType = 'website',
   noindex = false,
@@ -87,19 +81,8 @@ if (shouldNoindex && nofollow) {
 // Staging: always noindex, nofollow (IS_STAGING=true in .env, not set in production GitHub Actions)
 if (import.meta.env.IS_STAGING === 'true') robotsMeta = robotsConfig.none;
 
-// Build hreflang URLs - use provided custom URLs or get from mapping
-let hreflangs: Record<Locale, string>;
-
-if (customHreflangUrls?.de || customHreflangUrls?.en || customHreflangUrls?.fr) {
-  const defaultHreflangs = getHreflangUrls(currentPath, pageType);
-  hreflangs = {
-    de: customHreflangUrls.de || defaultHreflangs.de,
-    en: customHreflangUrls.en || defaultHreflangs.en,
-    fr: customHreflangUrls.fr || defaultHreflangs.fr
-  };
-} else {
-  hreflangs = getHreflangUrls(currentPath, pageType);
-}
+// Only explicit verified equivalents may produce alternate links.
+const hreflangs = getHreflangUrls(currentPath, 'fr');
 
 // Canonical URL (FR site — self-referencing canonical, ensure trailing slash)
 const canonicalPath = currentPath.endsWith('/') ? currentPath : `${currentPath}/`;
@@ -170,12 +153,12 @@ if (jsonLd) {
   <!-- Canonical URL (omit on noindex pages like 404) -->
   {!shouldNoindex && <link rel="canonical" href={canonicalUrl} />}
 
-  <!-- Hreflang Tags for International SEO (omit on noindex pages, only emit for verified equivalents) -->
-  {!shouldNoindex && (
+  <!-- Verified reciprocal language alternatives, including this page and NL when available -->
+  {!robotsMeta.includes('noindex') && (
     <>
-      {hreflangs.de && <link rel="alternate" hreflang="de" href={hreflangs.de} />}
-      {hreflangs.en && <link rel="alternate" hreflang="en" href={hreflangs.en} />}
-      {hreflangs.fr && <link rel="alternate" hreflang="fr" href={hreflangs.fr} />}
+      {Object.entries(hreflangs).map(([locale, href]) => (
+        <link rel="alternate" hreflang={locale} href={href} />
+      ))}
       {hreflangs.en && <link rel="alternate" hreflang="x-default" href={hreflangs.en} />}
     </>
   )}

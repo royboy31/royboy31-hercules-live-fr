@@ -3,6 +3,7 @@
   "type": "module",
   "version": "0.0.1",
   "scripts": {
+    "test": "node --test scripts/*.test.mjs",
     "dev": "astro dev",
     "fetch-reviews": "node scripts/fetch-google-reviews.mjs",
     "build": "node scripts/fetch-google-reviews.mjs && astro build",
