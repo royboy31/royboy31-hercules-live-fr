@@ -81,6 +81,11 @@ if (shouldNoindex && nofollow) {
 // Staging must remain unindexable on its raw Pages URL too.
 if (import.meta.env.PUBLIC_IS_STAGING === 'true') robotsMeta = robotsConfig.none;
 
+// Staging builds load no GTM container, so staging visits never reach the live GA4/Ads
+// (decided 2026-12-03). Same source on both targets, only PUBLIC_IS_STAGING differs, so a staging-to-production merge cannot drop
+// the live container (GTM-N7NM77N); deploy.yml checks both artifacts.
+const loadGtm = !(import.meta.env.IS_STAGING === 'true' || import.meta.env.PUBLIC_IS_STAGING === 'true');
+
 // Only explicit verified equivalents may produce alternate links.
 const hreflangs = getHreflangUrls(currentPath, 'fr');
 
@@ -274,9 +279,11 @@ if (jsonLd) {
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 </head>
 <body class="min-h-screen flex flex-col">
-  <!-- Google Tag Manager (noscript) -->
-  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-N7NM77N"
-  height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  <!-- Google Tag Manager (noscript) - live builds only, see loadGtm -->
+  {loadGtm && (
+    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-N7NM77N"
+    height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  )}
   <!-- End Google Tag Manager (noscript) -->
 
   <TopBar />
@@ -314,7 +321,7 @@ if (jsonLd) {
   </script>
 
   <!-- Deferred Analytics & Tracking Scripts — staggered loading after LCP for PageSpeed 90+ -->
-  <script is:inline>
+  <script is:inline data-no-gtm={loadGtm ? undefined : 'staging'}>
     (function(){
       var phase1=false, phase2=false;
 
@@ -323,7 +330,10 @@ if (jsonLd) {
         else setTimeout(fn,100);
       }
 
-      // Phase 1: GTM + Google Ads (core tracking) — 5s or user interaction
+      // Staging must not schedule production tracking from this older deferred block.
+      if (document.currentScript && document.currentScript.dataset.noGtm) return;
+
+      // Phase 1: GTM and Google Ads, unchanged for production builds.
       function loadPhase1(){
         if(phase1) return;
         phase1=true;

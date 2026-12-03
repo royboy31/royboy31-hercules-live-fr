@@ -94,6 +94,52 @@ jobs:
           fi
           echo "OK: all $total staging pages are noindex"
 
+      # GTM gate (2026-12-03): the live artifact must carry its own container, the staging
+      # artifact must carry none, so a staging visit never reaches the live GA4/Ads and a
+      # merge can never ship production without its container.
+      - name: Verify GTM container
+        run: |
+          set -u
+          target='${{ steps.target.outputs.env }}'
+          if [ "$target" = 'staging' ]; then
+            # The loader text stays in the page but exits at once on the data-no-gtm marker.
+            if grep -rlF 'ns.html?id=GTM-' --include='*.html' dist | grep -q .; then
+              echo "::error::staging artifact carries a GTM noscript iframe"
+              grep -rlF 'ns.html?id=GTM-' --include='*.html' dist | head -5
+              exit 1
+            fi
+            bad=$(grep -rlE "gtm\.js\?id=|'dataLayer','GTM-" --include='*.html' dist | xargs -r grep -LF 'data-no-gtm="staging"' || true)
+            if [ -n "$bad" ]; then
+              echo "::error::staging page loads GTM without the staging marker"
+              echo "$bad" | head -5
+              exit 1
+            fi
+            echo "OK: no GTM container in the staging artifact"
+          else
+            # Astro redirect stubs (meta refresh, e.g. /sitemap.xml/) carry no layout and are skipped.
+            missing=$(grep -rLF 'ns.html?id=GTM-N7NM77N' --include='*.html' dist | xargs -r grep -L 'http-equiv="refresh"' || true)
+            if [ -n "$missing" ]; then
+              echo "::error::production page(s) without GTM GTM-N7NM77N:"
+              echo "$missing" | head -20
+              exit 1
+            fi
+            marked=$(grep -rlF 'data-no-gtm="staging"' --include='*.html' dist || true)
+            if [ -n "$marked" ]; then
+              echo "::error::production page(s) carry the staging GTM marker:"
+              echo "$marked" | head -20
+              exit 1
+            fi
+            other=$(grep -rhoE 'GTM-[A-Z0-9]+' --include='*.html' dist | sort -u | grep -vx 'GTM-N7NM77N' || true)
+            if [ -n "$other" ]; then
+              echo "::error::production artifact references another GTM container: $other"
+              exit 1
+            fi
+            echo "OK: production artifact loads GTM-N7NM77N only"
+          fi
+
+      - name: Verify executable GTM loader
+        run: node scripts/check-gtm.mjs dist '${{ steps.target.outputs.env }}' GTM-N7NM77N
+
       - name: Deploy Product Sync Worker (staging)
         if: steps.target.outputs.env == 'staging'
         uses: cloudflare/wrangler-action@v3

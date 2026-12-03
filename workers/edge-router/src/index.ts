@@ -674,6 +674,17 @@ export default {
         body = body.replaceAll(`http://${astroHost}`, ourOrigin);
         body = body.replaceAll(`//${astroHost}`, `//${ourHost}`);
 
+        // Staging: drop the live GTM container from proxied WordPress HTML, so staging
+        // visits never reach the live GA4/Ads (2026-12-03). Only blocks delimited by the
+        // standard GTM comments and containing a GTM id are removed; Astro pages gate their
+        // own loader on PUBLIC_IS_STAGING.
+        if (url.hostname.startsWith('staging.') && contentType.includes('text/html')) {
+          body = body.replace(
+            /<!-- Google Tag Manager( \(noscript\))? -->[\s\S]*?<!-- End Google Tag Manager( \(noscript\))? -->/gi,
+            (block) => (/GTM-[A-Z0-9]+/.test(block) ? '<!-- GTM removed on staging -->' : block)
+          );
+        }
+
         // Staging: inject noindex meta tag into HTML to prevent indexing
         if (url.hostname.startsWith('staging.') && contentType.includes('text/html')) {
           body = body.replace(
