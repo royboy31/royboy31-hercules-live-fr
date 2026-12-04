@@ -98,7 +98,7 @@ const cardFeatures = product.card_features || [];
 
 // GA4 list payload - read back by src/lib/tracking.ts for view_item_list and select_item
 const ga4Item = {
-  item_id: ga4ItemId(product.sku, product.id),
+  item_id: ga4ItemId(product.id),
   item_name: product.name,
   item_category: product.categories?.[0]?.name,
   price: lowestTierPrice(product.variations, product.price),

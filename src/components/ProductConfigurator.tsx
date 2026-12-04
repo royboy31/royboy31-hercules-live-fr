@@ -98,7 +98,6 @@ interface ProductConfiguratorProps {
   productSlug: string;
   workerUrl?: string;
   /** From the catalogue, not the WP config endpoint: it exposes neither field. */
-  productSku?: string;
   productCategory?: string;
 }
 
@@ -230,7 +229,7 @@ function getInterpolatedPriceWithAddons(
   return combinedTiers[0]?.price || 0;
 }
 
-export default function ProductConfigurator({ productSlug, workerUrl = 'https://hercules-product-sync-fr-prod.gilles-86d.workers.dev', productSku, productCategory }: ProductConfiguratorProps) {
+export default function ProductConfigurator({ productSlug, workerUrl = 'https://hercules-product-sync-fr-prod.gilles-86d.workers.dev', productCategory }: ProductConfiguratorProps) {
   const [config, setConfig] = useState<ProductConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -777,7 +776,7 @@ export default function ProductConfigurator({ productSlug, workerUrl = 'https://
           pushEcommerce('add_to_cart', {
             value: Number((finalPricePerPiece * quantitySelected).toFixed(2)),
             items: [{
-              item_id: ga4ItemId(productSku, config.product_id),
+              item_id: ga4ItemId(config.product_id),
               item_name: config.product_name,
               item_category: productCategory,
               item_variant: String(matchedVariation.variation_id),
