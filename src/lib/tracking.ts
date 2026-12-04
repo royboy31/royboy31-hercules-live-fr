@@ -91,13 +91,11 @@ export async function enquiryIdFrom(response: Response): Promise<string | undefi
 }
 
 /**
- * item_id mirrors the WordPress purchase producer
- * (plugins/hercules-purchase-event.php:120-126): SKU when set, product id
- * otherwise. Same key on both sides or the funnel does not join in GA4.
+ * The catalogue parent ID is the Analytics key across page, cart and purchase.
+ * SKUs can be shared or missing. Ads offer IDs are carried separately.
  */
-export function ga4ItemId(sku: string | null | undefined, productId: number | string): string {
-  const s = (sku ?? '').trim();
-  return s !== '' ? s : String(productId);
+export function ga4ItemId(productId: number | string): string {
+  return String(productId);
 }
 
 /**

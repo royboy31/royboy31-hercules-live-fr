@@ -496,7 +496,7 @@ const clusterFaq = slug ? maillotClusterFaq[slug] : undefined;
 // GA4 view_item payload - pushed by the script at the bottom of this page.
 // price is the "À partir de" entry price, the one the page displays.
 const ga4Item = product ? {
-  item_id: ga4ItemId(product.sku, product.id),
+  item_id: ga4ItemId(product.id),
   item_name: product.name,
   item_category: breadcrumbCat?.name,
   price: startingPrice ?? lowestTierPrice(product.variations, product.price),
@@ -675,7 +675,6 @@ const ga4Item = product ? {
                 <ProductConfigurator
                   productSlug={slug as string}
                   workerUrl={WORKER_URL}
-                  productSku={product.sku}
                   productCategory={breadcrumbCat?.name}
                   client:idle
                 />
