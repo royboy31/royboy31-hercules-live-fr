@@ -19,6 +19,14 @@ on:
           - staging
           - production
 
+# One production deploy at a time. Two publishing at once made Cloudflare reject one of them
+# ("Failed to publish your Function"). A running deploy is never cancelled; if several are
+# waiting, GitHub keeps only the newest, which builds the latest content anyway.
+# Staging runs get their own group, so they behave as before.
+concurrency:
+  group: deploy-${{ (github.ref_name == 'production' && (github.event_name == 'push' || github.event.inputs.target == 'production')) && 'production' || format('staging-{0}', github.run_id) }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
